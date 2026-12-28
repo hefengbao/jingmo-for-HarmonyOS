@@ -1,4 +1,3 @@
-import { fileIo } from '@kit.CoreFileKit';
 import { Pronunciation, Syllable } from '../model/Syllable';
 import { Logger } from 'utils';
 import util from '@ohos.util';
@@ -28,16 +27,8 @@ export struct SyllablePage {
           logger.error('Failed to get raw file:' + _err);
           return;
         }
-        let fileBuffer: ArrayBufferLike = value.buffer;
-        // Obtain the application sandbox path for storing temporary files, and perform null checking
-        let filePath = context!.filesDir + '/syllables.json';
-        logger.info('testTag-filePath:' + filePath);
-        let file = fileIo.openSync(filePath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
-        let writeLen = fileIo.writeSync(file.fd, fileBuffer);
-        logger.info('testTag-write data to file succeed and size is:' + writeLen);
-        let text = util.TextDecoder.create('utf-8').decodeToString(new Uint8Array(fileBuffer))
+        const text: string = util.TextDecoder.create('utf-8').decodeToString(value)
         this.syllables = JSON.parse(text) as Syllable[]
-        fileIo.closeSync(file);
       });
     } catch (error) {
       logger.error('Failed to get raw file:', error);

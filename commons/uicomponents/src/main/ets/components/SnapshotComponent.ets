@@ -9,6 +9,24 @@ import PrefUtil from 'utils/src/main/ets/data/PrefUtil';
 
 let logger = new Logger('Snapshot')
 
+async function writeSnapshot(uri: string, pixmap: image.PixelMap): Promise<void> {
+  const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
+  try {
+    const imagePackerApi: image.ImagePacker = image.createImagePacker();
+    try {
+      const packOpts: image.PackingOption = {
+        format: 'image/png',
+        quality: 100,
+      };
+      await imagePackerApi.packToFile(pixmap, file.fd, packOpts);
+    } finally {
+      await imagePackerApi.release();
+    }
+  } finally {
+    await fileIo.close(file);
+  }
+}
+
 @ComponentV2
 export struct SnapshotToolbar {
   @Local isShowSheet: boolean = false;
@@ -254,29 +272,27 @@ export struct SnapshotToolbar {
               return;
             }
 
-            const helper = photoAccessHelper.getPhotoAccessHelper(context);
-            const uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'png');
-            const file = await fileIo.open(uri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
-            const imagePackerApi: image.ImagePacker = image.createImagePacker();
-            const packOpts: image.PackingOption = {
-              format: 'image/png',
-              quality: 100,
-            };
-            imagePackerApi.packToData(pixmap, packOpts).then((data) => {
-              fileIo.writeSync(file.fd, data);
-              fileIo.closeSync(file.fd);
-              logger.info(`Succeeded in packToFile`);
+            try {
               try {
-                this.getUIContext().getPromptAction().showToast({
-                  message: '保存成功',
-                  duration: 1800
-                })
-              } catch (error) {
-                // TODO: Implement error handling.
+                const helper: photoAccessHelper.PhotoAccessHelper = photoAccessHelper.getPhotoAccessHelper(context);
+                const uri: string = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'png');
+                await writeSnapshot(uri, pixmap);
+              } finally {
+                await pixmap.release();
               }
-            }).catch((error: BusinessError) => {
-              logger.error(`Failed to packToFile. Error code is ${error.code}, message is ${error.message}`);
-            });
+            } catch (error) {
+              logger.error(`Failed to save snapshot: ${error}`);
+              return;
+            }
+            logger.info(`Succeeded in packToFile`);
+            try {
+              this.getUIContext().getPromptAction().showToast({
+                message: '保存成功',
+                duration: 1800
+              })
+            } catch (error) {
+              // TODO: Implement error handling.
+            }
           }, { scale: 2, waitUntilRenderFinished: true })
         })
     }
